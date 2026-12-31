@@ -1,1 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PayGuard ZA | BCEA Shift & Overtime Compliance Checker</title>
+  <link rel="preconnect" href="https://googleapis.com" />
+  <link rel="preconnect" href="https://gstatic.com" crossorigin />
+  <link href="https://googleapis.com" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">PG</div>
+        <div>
+          <h1>PayGuard <span class="badge-za">ZA</span></h1>
+          <p class="subtitle">BCEA Shift &amp; Overtime Compliance Engine</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="loadDemoBtn" class="btn btn-secondary" type="button">Load Sample Data</button>
+        <button id="exportCsvBtn" class="btn btn-primary" type="button">Export CSV</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-layout">
+    <!-- Compliance Banner -->
+    <section id="complianceBanner" class="banner banner-ok" role="status">
+      <div class="banner-icon" id="bannerIcon">✓</div>
+      <div>
+        <strong id="bannerTitle">BCEA Status: Compliant</strong>
+        <p id="bannerText">All logged shifts are within the statutory 45-hour normal week and 10-hour weekly overtime cap.</p>
+      </div>
+    </section>
+
+    <!-- Executive KPI Cards -->
+    <section class="kpi-grid" aria-label="Payroll Summary">
+      <article class="kpi-card">
+        <span class="kpi-label">Total Hours Logged</span>
+        <strong class="kpi-value" id="kpiTotalHours">0.0 hrs</strong>
+        <span class="kpi-sub" id="kpiHourSplit">0.0 normal · 0.0 overtime</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Weekly Overtime Cap</span>
+        <strong class="kpi-value" id="kpiOtCap">0.0 / 10.0 hrs</strong>
+        <div class="progress-track">
+          <div class="progress-fill" id="otProgressBar" style="width: 0%"></div>
+        </div>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Gross Payroll Estimate</span>
+        <strong class="kpi-value" id="kpiTotalPay">R 0.00</strong>
+        <span class="kpi-sub">Includes 1.5x &amp; 2.0x multipliers</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Compliance Alerts</span>
+        <strong class="kpi-value" id="kpiAlerts">0 Flags</strong>
+        <span class="kpi-sub" id="kpiAlertSub">Section 9 &amp; 10 BCEA rules</span>
+      </article>
+    </section>
+
+    <!-- Workspace Grid -->
+    <section class="workspace-grid">
+      <!-- Shift Entry Form -->
+      <article class="card form-card">
+        <div class="card-header">
+          <h2>Log Employee Shift</h2>
+          <p>Rates auto-calculate per South African BCEA multipliers.</p>
+        </div>
+
+        <form id="shiftForm" class="shift-form">
+          <div class="form-group">
+            <label for="employeeName">Employee Name</label>
+            <input type="text" id="employeeName" placeholder="e.g. Thabo Mokoena" required />
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="shiftDate">Shift Date</label>
+              <input type="date" id="shiftDate" required />
+            </div>
+            <div class="form-group">
+              <label for="hourlyRate">Base Rate (ZAR/hr)</label>
+              <input type="number" id="hourlyRate" min="27.58" step="0.01" value="85.00" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="hoursWorked">Hours Worked</label>
+              <input type="number" id="hoursWorked" min="0.5" max="24" step="0.5" placeholder="e.g. 9" required />
+            </div>
+            <div class="form-group">
+              <label for="dayType">Day Classification</label>
+              <select id="dayType">
+                <option value="weekday">Weekday / Saturday (1.0x / 1.5x OT)</option>
+                <option value="sunday_normal">Sunday — Ordinarily Works (1.5x)</option>
+                <option value="sunday_ot">Sunday — Not Ordinarily Worked (2.0x)</option>
+                <option value="holiday">Public Holiday (2.0x)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="checkbox-row">
+            <input type="checkbox" id="nightShift" />
+            <label for="nightShift">Night Shift Allowance (+10% between 18:00 &amp; 06:00)</label>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-full">+ Add Shift to Payroll</button>
+        </form>
+      </article>
+
+      <!-- Shift Ledger Table -->
+      <article class="card table-card">
+        <div class="card-header table-header">
+          <div>
+            <h2>Weekly Shift Ledger</h2>
+            <p>Real-time statutory breakdown &amp; compliance flags</p>
+          </div>
+          <div class="table-controls">
+            <input type="search" id="searchInput" placeholder="Filter by employee..." aria-label="Filter by employee" />
+            <button id="clearAllBtn" class="btn btn-ghost" type="button">Clear All</button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th>Date &amp; Type</th>
+                <th>Hours</th>
+                <th>Multiplier</th>
+                <th>Gross Pay</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody">
+              <!-- Populated by script.js -->
+            </tbody>
+          </table>
+        </div>
+
+        <div id="emptyState" class="empty-state">
+          <p>No shifts logged yet. Add a shift on the left or tap <strong>Load Sample Data</strong> to preview.</p>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>Built for South African SME Payroll Compliance · Guided by Basic Conditions of Employment Act (BCEA) Sections 9, 10, 16 &amp; 17.</p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
 
